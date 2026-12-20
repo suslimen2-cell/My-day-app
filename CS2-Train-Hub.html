@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS2 TRAIN HUB</title>
+<style>
+*{box-sizing:border-box}
+:root{
+ --bg:#0b0e14;--panel:#151a23;--border:#282f3d;
+ --orange:#ff8238;--text:#f1f4fa;--muted:#929eb2;
+ --green:#54dfa0
+}
+body{
+ margin:0;background:var(--bg);color:var(--text);
+ font-family:Arial,sans-serif
+}
+aside{
+ width:235px;background:#10141c;position:fixed;
+ inset:0 auto 0 0;padding:25px 15px;
+ border-right:1px solid var(--border);overflow:auto
+}
+.logo{font-size:23px;font-weight:900;margin:8px 8px 35px}
+.logo span,.accent{color:var(--orange)}
+button,a,input,select,textarea{font:inherit}
+button,a{cursor:pointer}
+button{
+ border:0;border-radius:9px;background:var(--orange);
+ color:#121212;padding:12px 17px;font-weight:700
+}
+button:hover,a:hover{filter:brightness(1.15)}
+nav button{
+ display:block;width:100%;text-align:left;
+ background:transparent;color:var(--muted);
+ margin:5px 0;padding:14px
+}
+nav button.active{
+ color:var(--orange);background:#ff823818
+}
+main{
+ margin-left:235px;padding:32px;
+ max-width:1450px;padding-bottom:140px
+}
+h1{font-size:30px;margin:0 0 12px}
+h2{font-size:21px;margin:28px 0 15px}
+h3{margin:0 0 10px}
+p{line-height:1.6;color:var(--muted)}
+small,.muted{color:var(--muted)}
+.grid{
+ display:grid;grid-template-columns:
+ repeat(auto-fit,minmax(220px,1fr));gap:15px
+}
+.card{
+ background:var(--panel);padding:21px;
+ border:1px solid var(--border);border-radius:15px
+}
+.hero{
+ background:linear-gradient(115deg,#36231c,#191d29);
+ padding:26px;border:1px solid #513527;
+ border-radius:16px;margin-bottom:23px
+}
+.number{font-size:32px;font-weight:800;margin:12px 0}
+.progress{
+ height:9px;background:#292f3b;
+ border-radius:20px;overflow:hidden;margin:15px 0
+}
+.progress div{
+ height:100%;background:var(--orange);
+ transition:width .3s
+}
+.task{
+ display:flex;align-items:center;gap:14px;
+ margin:10px 0;background:var(--panel);
+ border:1px solid var(--border);
+ padding:17px;border-radius:12px
+}
+.task input{
+ width:22px;height:22px;
+ accent-color:var(--orange);flex-shrink:0
+}
+.grow{flex:1;min-width:0}
+.completed{opacity:.55}
+.completed strong{text-decoration:line-through}
+.secondary{
+ background:#272f3e;color:#e1e7f3
+}
+.link{
+ display:inline-block;text-decoration:none;
+ color:var(--orange);background:#ff823814;
+ border-radius:8px;padding:11px 14px;
+ margin:5px 4px 5px 0;font-weight:bold
+}
+.tag{
+ display:inline-block;border-radius:6px;
+ background:#ff823818;color:var(--orange);
+ padding:6px 10px;font-size:12px;margin-bottom:14px
+}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input:not([type=checkbox]),select,textarea{
+ background:#111620;border:1px solid #344052;
+ color:white;padding:12px;border-radius:8px;
+ max-width:100%
+}
+textarea{width:100%;min-height:160px;resize:vertical}
+.timer{
+ position:fixed;bottom:0;left:235px;right:0;
+ background:#111621f5;padding:17px 28px;
+ border-top:1px solid #30394b;display:flex;
+ align-items:center;gap:12px;flex-wrap:wrap;
+ backdrop-filter:blur(12px)
+}
+#clock{
+ font-size:32px;font-weight:900;
+ color:var(--orange);font-variant-numeric:tabular-nums
+}
+.day{
+ border-left:3px solid var(--orange);
+ margin-bottom:13px
+}
+.green{color:var(--green)}
+@media(max-width:760px){
+ aside{position:static;width:100%;padding:12px}
+ .logo{margin:8px 5px 15px}
+ nav{display:flex;overflow:auto}
+ nav button{white-space:nowrap;width:auto}
+ main{margin:0;padding:18px 14px 190px}
+ .timer{left:0;padding:12px}
+ #clock{font-size:26px}
+ .task{padding:12px;gap:9px}
+ .task button{padding:10px}
+ .grid{grid-template-columns:1fr}
+ h1{font-size:25px}
+}
+</style>
+</head>
+<body>
+<aside>
+ <div class="logo"><span>CS2</span> TRAIN HUB</div>
+ <nav id="nav"></nav>
+</aside>
+<main id="app"></main>
+
+<div class="timer">
+ <div class="grow">
+  <small>АКТИВНАЯ ТРЕНИРОВКА</small>
+  <div id="timerName">Разминка</div>
+ </div>
+ <div id="clock">10:00</div>
+ <button id="play" onclick="toggleTimer()">▶ Старт</button>
+ <button class="secondary" onclick="resetTimer()">↻ Сброс</button>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const storageKey='cs2_train_hub_v1';
+
+let data={done:{},extra:{},notes:{},seconds:{}};
+try{
+ Object.assign(data,JSON.parse(localStorage.getItem(storageKey)||'{}'));
+}catch(e){}
+
+function save(){
+ try{localStorage.setItem(storageKey,JSON.stringify(data))}
+ catch(e){alert('Не удалось сохранить данные на устройстве')}
+}
+
+const days=['Воскресенье','Понедельник','Вторник',
+ 'Среда','Четверг','Пятница','Суббота'];
+
+const week=[
+ [['Лёгкий AIM',15],['Анализ собственной демки',30]],
+ [['Разминка AIM',15],['Флики и микрокоррекция',20],
+  ['Контроль отдачи',15],['Deathmatch',40]],
+ [['BHOP',20],['KZ',30],['AIM',25]],
+ [['Смоки и флешки',30],['Молотовы',15],
+  ['Просмотр PRO-демки',45]],
+ [['AIM',20],['Префайры',30],['Deathmatch',50]],
+ [['KZ',25],['BHOP',20],['Spray AK и M4',30]],
+ [['AIM',25],['KZ и BHOP',20],['Раскидки',25],
+  ['Deathmatch',30],['Анализ ошибок',20]]
+];
+
+const exercises=[
+ ['🎯 AIM','Aim Botz',15,
+ 'Убей 100 ботов одиночными выстрелами. Держи прицел на уровне головы.'],
+ ['⚡ Флики','Fast Aim Reflex Training',15,
+ 'Переводи прицел между целями. Сначала точность, затем скорость.'],
+ ['🎯 Микрокоррекция','aim training',15,
+ 'Тренируй короткие точные движения мыши без лишних рывков.'],
+ ['🐇 BHOP','bhop',20,
+ 'Отрабатывай последовательные прыжки и синхронизацию стрейфов.'],
+ ['🧗 KZ','kz',25,
+ 'Практикуй long jump, лестницы, точность приземления и стрейфы.'],
+ ['🔫 Spray Control','Recoil Master',20,
+ 'Отработай первые 10 пуль AK-47, затем полный спрей. Повтори с M4.'],
+ ['🏃 Counter-Strafe','counter strafe',15,
+ 'Двигайся в стороны, останавливайся встречным нажатием и стреляй.'],
+ ['👁 Префайры','prefire',20,
+ 'Зачищай позиции по одной, заранее выставляя прицел на голову.'],
+ ['🎯 AWP','awp training',20,
+ 'Отрабатывай удержание углов, короткие переводы и быстрые выходы.'],
+ ['💀 Deathmatch','deathmatch',30,
+ 'Первые 10 минут стреляй тапами, затем очередями и спреем.'],
+ ['🧠 Game Sense','retake',20,
+ 'Разбирай тайминги, размены, использование гранат и ротации.'],
+ ['💣 Retake','retake',20,
+ 'Тренируй возвращение на плент, проверку углов и размены.']
+];
+
+const players=[
+ ['donk','Rifler / Entry',21167,'donk',
+  'Агрессивные выходы, стрейфы и первые дуэли.'],
+ ['m0NESY','AWP',19230,'m0nesy',
+  'Реакция, мувмент и смена позиции после выстрела.'],
+ ['ZywOo','AWP / Hybrid',11893,'zywoo',
+  'Позиционирование и принятие решений.'],
+ ['NiKo','Rifler',3741,'niko',
+  'Постановка прицела и стрельба с AK-47.'],
+ ['ropz','Lurker',11816,'ropz',
+  'Тайминги, люркинг и чтение соперника.'],
+ ['b1t','Rifler',18987,'b1t',
+  'Точность стрельбы и хедшоты.'],
+ ['s1mple','AWP / Hybrid',7998,'s1mple',
+  'Клатчи и индивидуальные решения.']
+];
+
+const maps=['Mirage','Dust2','Inferno','Nuke','Ancient',
+ 'Anubis','Vertigo','Train','Overpass'];
+
+const menu=[
+ ['home','🏠 Главная'],['schedule','📅 Расписание'],
+ ['training','🎯 Тренировки'],['grenades','💣 Раскидки'],
+ ['demos','🎬 PRO-демки'],['stats','📊 Статистика'],
+ ['notes','📝 Дневник']
+];
+
+let page='home';
+let chosen=new Date();
+
+function key(d){
+ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+}
+function escapeHTML(t){
+ const n=document.createElement('div');
+ n.textContent=String(t);
+ return n.innerHTML;
+}
+function tasks(d){
+ return [...week[d.getDay()],...(data.extra[key(d)]||[])];
+}
+function doneCount(d){
+ return tasks(d).filter((_,i)=>data.done[key(d)]?.[i]).length;
+}
+function link(url,text){
+ return `<a class="link" target="_blank" rel="noopener noreferrer"
+ href="${url}">${text} ↗</a>`;
+}
+function workshop(q){
+ return 'https://steamcommunity.com/workshop/browse/?appid=730&searchtext='+encodeURIComponent(q);
+}
+function go(p){
+ page=p;render();window.scrollTo(0,0);
+}
+function selectDate(s){
+ if(!s)return;
+ chosen=new Date(s+'T12:00:00');render();
+}
+function mark(i,checked){
+ const k=key(chosen);
+ data.done[k]??={};
+ data.done[k][i]=checked;
+ save();render();
+}
+function addExercise(i){
+ const x=exercises[i];
+ const k=key(chosen);
+ (data.extra[k]??=[]).push([x[0],x[2]]);
+ save();go('home');
+}
+function addCustom(){
+ const name=$('customName').value.trim();
+ const mins=Number($('customTime').value);
+ if(!name||!Number.isInteger(mins)||mins<1||mins>300){
+  alert('Укажи название и время от 1 до 300 минут');return;
+ }
+ (data.extra[key(chosen)]??=[]).push([name,mins]);
+ save();render();
+}
+function datePicker(){
+ return `<div class="row">
+ <input type="date" value="${key(chosen)}"
+ onchange="selectDate(this.value)">
+ <button class="secondary"
+ onclick="chosen=new Date();render()">Сегодня</button>
+ </div>`;
+}
+
+function render(){
+ $('nav').innerHTML=menu.map(([id,title])=>
+ `<button class="${page===id?'active':''}"
+ onclick="go('${id}')">${title}</button>`).join('');
+
+ let html='';
+ const list=tasks(chosen);
+ const k=key(chosen);
+ const completed=doneCount(chosen);
+ const planned=list.reduce((a,b)=>a+b[1],0);
+ const progress=Math.round(completed/list.length*100);
+
+ if(page==='home'){
+ html=`
+ <div class="hero">
+  <div class="tag">TRAIN HARD · PLAY SMART</div>
+  <h1>Привет, <span class="accent">игрок!</span></h1>
+  <p>${days[chosen.getDay()]} · Твой план тренировок</p>
+  ${datePicker()}
+ </div>
+ <div class="grid">
+  <div class="card"><small>ВЫПОЛНЕНО</small>
+  <div class="number">${completed} / ${list.length}</div>
+  <div class="progress"><div style="width:${progress}%"></div></div>
+  ${progress}% плана</div>
+  <div class="card"><small>ПЛАН НА ДЕНЬ</small>
+  <div class="number accent">${planned} мин</div>
+  <small>Продолжительность тренировки</small></div>
+  <div class="card"><small>ВРЕМЯ ПО ТАЙМЕРУ</small>
+  <div class="number green">${Math.floor((data.seconds[k]||0)/60)} мин</div>
+  <small>Фактическое время</small></div>
+ </div>
+ <h2>Задания на день</h2>
+ ${list.map(([name,m],i)=>`
+ <div class="task ${data.done[k]?.[i]?'completed':''}">
+ <input type="checkbox" ${data.done[k]?.[i]?'checked':''}
+ onchange="mark(${i},this.checked)">
+ <div class="grow"><strong>${escapeHTML(name)}</strong>
+ <div class="muted">${m} минут</div></div>
+ <button onclick="startTask(${i})">▶ Старт</button>
+ </div>`).join('')}
+ ${progress===100?'<h2 class="green">🏆 План выполнен!</h2>':''}
+ <h2>Добавить своё упражнение</h2>
+ <div class="card row">
+ <input id="customName" placeholder="Название тренировки" maxlength="80">
+ <input id="customTime" type="number" min="1" max="300"
+ value="15" style="width:90px">
+ <span>мин</span><button onclick="addCustom()">+ Добавить</button>
+ </div>`;
+ }
+
+ if(page==='schedule'){
+ html='<h1>📅 Расписание недели</h1><p>Выбери день, чтобы открыть его задания.</p>';
+ const mon=new Date();
+ mon.setDate(mon.getDate()-(mon.getDay()+6)%7);
+ for(let i=0;i<7;i++){
+ const d=new Date(mon);d.setDate(mon.getDate()+i);
+ const a=tasks(d);
+ html+=`<div class="card day">
+ <div class="tag">${d.toLocaleDateString('ru-RU')}</div>
+ <h3>${days[d.getDay()]} · ${a.reduce((s,t)=>s+t[1],0)} мин</h3>
+ <p>${a.map(t=>escapeHTML(t[0])).join(' · ')}</p>
+ <div class="row"><span class="green grow">
+ Выполнено ${doneCount(d)} из ${a.length}</span>
+ <button onclick="selectDate('${key(d)}');go('home')">
+ Открыть</button></div></div>`;
+ }
+ }
+
+ if(page==='training'){
+ html=`<h1>🎯 Тренировки</h1>
+ <p>Выбери упражнение, найди карту в мастерской Steam
+ или добавь тренировку в свой план.</p>
+ ${datePicker()}<br><div class="grid">`;
+ html+=exercises.map(([title,q,m,desc],i)=>`
+ <div class="card"><div class="tag">${m} МИН</div>
+ <h3>${title}</h3><p>${desc}</p>
+ ${link(workshop(q),'Карты Steam')}
+ <div class="row">
+ <button onclick="startExercise(${i})">▶ Старт</button>
+ <button class="secondary" onclick="addExercise(${i})">+ В план</button>
+ </div></div>`).join('')+'</div>';
+ }
+
+ if(page==='grenades'){
+ html=`<h1>💣 Раскидки</h1>
+ <p>Изучай гранаты за T и CT. Повторяй каждую новую
+ раскидку минимум пять раз.</p>
+ <div class="grid">`;
+ html+=maps.map(m=>`
+ <div class="card"><div class="tag">T / CT</div>
+ <h3>${m}</h3>
+ ${['Smoke','Flash','Molotov','HE'].map((g,i)=>
+ link('https://www.youtube.com/results?search_query='+
+ encodeURIComponent('CS2 '+m+' '+g+' lineups раскидки'),
+ ['🌫 Смоки','⚡ Флешки','🔥 Молотовы','💥 HE'][i])
+ ).join('')}
+ <br>${link(workshop(m+' utility practice'),'Карта для тренировки')}
+ </div>`).join('')+'</div>';
+ html+=`<h2>Базы раскидок</h2>
+ ${link('https://csnades.gg/','CSNades')}
+ ${link('https://www.youtube.com/results?search_query=CS2+раскидки','Видеообучение')}`;
+ }
+
+ if(page==='demos'){
+ html=`<h1>🎬 PRO-демки</h1>
+ <p>Изучай игру профессионалов. Открой историю матчей
+ на HLTV и выбери матч с доступной записью.</p>
+ <div class="grid">`;
+ html+=players.map(([name,role,id,slug,desc])=>`
+ <div class="card">
+ <div class="tag">${role}</div>
+ <h3 style="font-size:25px">${name}</h3>
+ <p>${desc}</p>
+ ${link('https://www.hltv.org/stats/players/matches/'+id+'/'+slug,'Матчи HLTV')}
+ ${link('https://www.youtube.com/results?search_query='+
+ encodeURIComponent(name+' CS2 POV full match'),'POV на YouTube')}
+ </div>`).join('')+'</div>';
+ html+=`<h2>Скачать демки</h2>
+ <div class="card">
+ ${link('https://www.hltv.org/results','Все результаты HLTV')}
+ <p>1. Открой завершённый матч.<br>
+ 2. Найди ссылку на демку, если она доступна.<br>
+ 3. Скачай и распакуй файл .dem.<br>
+ 4. Помести его в папку игры game/csgo.<br>
+ 5. Открой консоль CS2 и введи
+ <code class="accent">playdemo имя_файла</code>.</p>
+ </div>
+ <h2>На что обращать внимание</h2>
+ <div class="card">
+ <p>• Положение прицела перед выходом.<br>
+ • Тайминги и первые контакты.<br>
+ • Использование гранат.<br>
+ • Действия после убийства.<br>
+ • Экономика и закупка.<br>
+ • Решения в клатчах.</p>
+ </div>`;
+ }
+
+ if(page==='stats'){
+ const total=Object.values(data.seconds).reduce((a,b)=>a+b,0);
+ const all=Object.values(data.done).reduce((a,b)=>
+ a+Object.values(b).filter(Boolean).length,0);
+ const active=Object.values(data.done).filter(x=>
+ Object.values(x).some(Boolean)).length;
+ html=`<h1>📊 Статистика</h1><div class="grid">
+ <div class="card"><small>ВСЕГО ТРЕНИРОВОК</small>
+ <div class="number accent">${all}</div></div>
+ <div class="card"><small>АКТИВНЫХ ДНЕЙ</small>
+ <div class="number">${active}</div></div>
+ <div class="card"><small>ВРЕМЯ ПО ТАЙМЕРУ</small>
+ <div class="number green">${(total/3600).toFixed(1)} ч</div></div>
+ </div><h2>Последние 7 дней</h2>`;
+ for(let i=6;i>=0;i--){
+ const d=new Date();d.setDate(d.getDate()-i);
+ const n=doneCount(d),t=tasks(d).length;
+ html+=`<div class="card" style="margin-bottom:10px">
+ <strong>${days[d.getDay()]}</strong> · ${n}/${t}
+ <div class="progress"><div style="width:${100*n/t}%"></div></div>
+ <small>${Math.floor((data.seconds[key(d)]||0)/60)} минут по таймеру</small>
+ </div>`;
+ }
+ }
+
+ if(page==='notes'){
+ html=`<h1>📝 Дневник тренировок</h1>
+ <p>Записывай ошибки, результаты AIM, рейтинг FACEIT
+ и цели на следующую тренировку.</p>
+ ${datePicker()}<br>
+ <div class="card">
+ <h3>Мои заметки</h3>
+ <textarea id="note" placeholder="Что сегодня получилось?
+Какие ошибки я допустил?
+Что нужно улучшить?
+Сколько у меня ELO?">${escapeHTML(data.notes[k]||'')}</textarea>
+ <br><br><button onclick="saveNotes()">Сохранить</button>
+ <span id="saved" class="green"></span></div>`;
+ }
+ $('app').innerHTML=html;
+}
+
+function saveNotes(){
+ data.notes[key(chosen)]=$('note').value;
+ save();$('saved').textContent=' ✓ Сохранено';
+}
+
+let duration=600,remaining=600,running=false;
+let lastTick=0;
+
+function displayTimer(){
+ const m=Math.floor(remaining/60);
+ const s=remaining%60;
+ $('clock').textContent=String(m).padStart(2,'0')+
+ ':'+String(s).padStart(2,'0');
+ $('play').textContent=running?'Ⅱ Пауза':'▶ Старт';
+}
+
+function loadTimer(name,minutes){
+ tick();
+ duration=minutes*60;remaining=duration;
+ $('timerName').textContent=name;
+ running=true;lastTick=Date.now();displayTimer();
+}
+function startTask(i){
+ const t=tasks(chosen)[i];
+ loadTimer(t[0],t[1]);
+}
+function startExercise(i){
+ const x=exercises[i];loadTimer(x[0],x[2]);
+}
+function toggleTimer(){
+ if(running){
+  tick();running=false;
+ }else{
+  if(!remaining)remaining=duration;
+  running=true;lastTick=Date.now();
+ }
+ displayTimer();
+}
+function resetTimer(){
+ tick();running=false;remaining=duration;displayTimer();
+}
+function tick(){
+ if(!running)return;
+ const elapsed=Math.floor((Date.now()-lastTick)/1000);
+ if(elapsed<1)return;
+ const used=Math.min(remaining,elapsed);
+ remaining-=used;lastTick+=elapsed*1000;
+ const today=key(new Date());
+ data.seconds[today]=(data.seconds[today]||0)+used;
+ save();displayTimer();
+ if(remaining<=0){
+  running=false;displayTimer();
+  $('timerName').textContent='✅ Время вышло!';
+  if(page==='home'||page==='stats')render();
+  alert('Тренировка завершена! Отметь задание как выполненное.');
+ }
+}
+setInterval(tick,500);
+render();
+</script>
+</body>
+</html>
